@@ -1,0 +1,27 @@
+version: '3.9'
+
+services:
+  wex-card-api:
+    dns:
+    - 8.8.8.8
+    - 8.8.4.4
+    build:
+      context: .
+      target: runtime
+    container_name: wex-card-api
+    ports:
+      - "8080:8080"
+    volumes:
+      - wex-db-data:/app/data
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/wexcardapi.db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  wex-db-data:

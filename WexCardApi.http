@@ -1,0 +1,27 @@
+@host = http://localhost:8080
+@cardId = 00000000-0000-0000-0000-000000000000
+@transactionId = 00000000-0000-0000-0000-000000000000
+
+### Create a card
+POST {{host}}/api/cards
+Content-Type: application/json
+
+{
+  "creditLimit": 1000.00
+}
+
+### Store a purchase transaction
+POST {{host}}/api/cards/{{cardId}}/transactions
+Content-Type: application/json
+
+{
+  "description": "Fuel",
+  "transactionDate": "2026-01-15",
+  "amount": 100.00
+}
+
+### Retrieve a converted transaction
+GET {{host}}/api/cards/{{cardId}}/transactions/{{transactionId}}?currency=Australia-Dollar
+
+### Retrieve available balance
+GET {{host}}/api/cards/{{cardId}}/balance?currency=Australia-Dollar

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wex Card API</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f0f2f5; color: #333; padding: 2rem; }
+    h1 { margin-bottom: 2rem; font-size: 1.5rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.25rem; }
+    .card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem; }
+    label { display: block; margin-bottom: 0.75rem; font-size: 0.85rem; }
+    label span { display: block; margin-bottom: 0.3rem; color: #555; }
+    input { width: 100%; padding: 0.45rem 0.6rem; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.85rem; }
+    .hint { font-size: 0.75rem; color: #999; margin-top: 0.2rem; }
+    button { margin-top: 0.5rem; width: 100%; padding: 0.6rem; background: #2563eb; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.85rem; font-weight: 500; }
+    button:hover { background: #1d4ed8; }
+    .result { margin-top: 1rem; display: none; }
+    .response-card {
+      border-radius: 10px;
+      padding: 1rem;
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .response-card.err { border-color: #fecaca; background: #fff5f5; color: #991b1b; }
+    .response-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 0.8rem;
+      color: #166534;
+    }
+    .response-card.err .response-title { color: #991b1b; }
+    .response-row {
+      display: grid;
+      grid-template-columns: 40% 1fr;
+      gap: 0.75rem;
+      padding: 0.55rem 0;
+      border-top: 1px solid rgba(0,0,0,0.08);
+      font-size: 0.82rem;
+      align-items: center;
+    }
+    .response-row:first-of-type { border-top: none; }
+    .response-label {
+      font-weight: 600;
+      color: #374151;
+    }
+    .response-value {
+      color: #111827;
+      word-break: break-word;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .response-card.err .response-value { color: #991b1b; }
+  </style>
+</head>
+<body>
+  <h1>Wex Card API</h1>
+  <div class="grid">
+
+    <div class="card">
+      <h2>1. Create Card</h2>
+      <label>
+        <span>Credit Limit (USD)</span>
+        <input id="creditLimit" type="number" value="1000" min="0.01" step="0.01">
+      </label>
+      <button onclick="createCard()">Create Card</button>
+      <div class="result" id="r1"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Add Transaction</h2>
+      <label>
+        <span>Card ID</span>
+        <input id="txCardId" placeholder="Auto-filled after creating a card">
+      </label>
+      <label>
+        <span>Description</span>
+        <input id="txDesc" value="Coffee shop">
+      </label>
+      <label>
+        <span>Transaction Date</span>
+        <input id="txDate" type="date">
+      </label>
+      <label>
+        <span>Amount (USD)</span>
+        <input id="txAmount" type="number" value="10.00" min="0.01" step="0.01">
+      </label>
+      <button onclick="addTransaction()">Add Transaction</button>
+      <div class="result" id="r2"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Get Transaction (converted)</h2>
+      <label>
+        <span>Card ID</span>
+        <input id="getTxCardId" placeholder="Auto-filled after creating a card">
+      </label>
+      <label>
+        <span>Transaction ID</span>
+        <input id="getTxId" placeholder="Auto-filled after adding a transaction">
+      </label>
+      <label>
+        <span>Currency</span>
+        <input id="getTxCurrency" value="Euro Zone-Euro">
+        <div class="hint">Treasury format — e.g. Australia-Dollar, Japan-Yen, Canada-Dollar</div>
+      </label>
+      <button onclick="getTransaction()">Get Transaction</button>
+      <div class="result" id="r3"></div>
+    </div>
+
+    <div class="card">
+      <h2>4. Get Balance</h2>
+      <label>
+        <span>Card ID</span>
+        <input id="balCardId" placeholder="Auto-filled after creating a card">
+      </label>
+      <label>
+        <span>Currency</span>
+        <input id="balCurrency" value="Euro Zone-Euro">
+        <div class="hint">Treasury format — e.g. Australia-Dollar, Japan-Yen, Canada-Dollar</div>
+      </label>
+      <button onclick="getBalance()">Get Balance</button>
+      <div class="result" id="r4"></div>
+    </div>
+
+  </div>
+
+  <script>
+    document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+
+    function formatLabel(key) {
+      return key
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/^./, c => c.toUpperCase());
+    }
+
+    function formatValue(value) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'number') {
+        return new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+          maximumFractionDigits: 2
+        }).format(value);
+      }
+      if (typeof value === 'string' && value.length > 32) {
+        return value;
+      }
+      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return new Date(value).toLocaleString();
+      return value.toString();
+    }
+
+    function show(id, data, ok, title) {
+      const el = document.getElementById(id);
+      const rows = Object.entries(data || {})
+        .map(([key, value]) => `
+          <div class="response-row">
+            <span class="response-label">${formatLabel(key)}</span>
+            <span class="response-value">${formatValue(value)}</span>
+          </div>
+        `)
+        .join('');
+
+      el.style.display = 'block';
+      el.className = 'result';
+      el.innerHTML = `
+        <div class="response-card ${ok ? '' : 'err'}">
+          <div class="response-title">${ok ? title : 'Error'}</div>
+          ${rows || '<div class="response-row"><span class="response-label">Message</span><span class="response-value">No response body</span></div>'}
+        </div>
+      `;
+    }
+
+    async function request(method, path, body) {
+      const res = await fetch('/api' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      return { ok: res.ok, data: await res.json() };
+    }
+
+    async function createCard() {
+      const { ok, data } = await request('POST', '/cards', {
+        creditLimit: parseFloat(document.getElementById('creditLimit').value)
+      });
+      show('r1', data, ok, 'Card Created');
+      if (ok) {
+        document.getElementById('txCardId').value = data.id;
+        document.getElementById('getTxCardId').value = data.id;
+        document.getElementById('balCardId').value = data.id;
+      }
+    }
+
+    async function addTransaction() {
+      const cardId = document.getElementById('txCardId').value.trim();
+      const { ok, data } = await request('POST', `/cards/${cardId}/transactions`, {
+        description: document.getElementById('txDesc').value,
+        transactionDate: document.getElementById('txDate').value,
+        amount: parseFloat(document.getElementById('txAmount').value)
+      });
+      show('r2', data, ok, 'Transaction Added');
+      if (ok) document.getElementById('getTxId').value = data.id;
+    }
+
+    async function getTransaction() {
+      const cardId = document.getElementById('getTxCardId').value.trim();
+      const txId = document.getElementById('getTxId').value.trim();
+      const currency = encodeURIComponent(document.getElementById('getTxCurrency').value.trim());
+      const { ok, data } = await request('GET', `/cards/${cardId}/transactions/${txId}?currency=${currency}`);
+      show('r3', data, ok, 'Converted Transaction');
+    }
+
+    async function getBalance() {
+      const cardId = document.getElementById('balCardId').value.trim();
+      const currency = encodeURIComponent(document.getElementById('balCurrency').value.trim());
+      const { ok, data } = await request('GET', `/cards/${cardId}/balance?currency=${currency}`);
+      show('r4', data, ok, 'Available Balance');
+    }
+  </script>
+</body>
+</html>
